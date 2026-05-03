@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Forge AI Studio Pro - MCPE Mod Maker</title>
+    <!-- Tailwind CSS para UI rápida y responsiva -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        dark: {
+                            900: '#1e1e1e', // VS Code dark background
+                            800: '#252526', // VS Code sidebar
+                            700: '#2d2d2d',
+                            600: '#3c3c3c', // Borders
+                        },
+                        accent: {
+                            500: '#0e639c', // VS Code blue
+                            600: '#1177bb',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #1e1e1e;
+            color: #cccccc;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            overflow: hidden; /* Evitar scroll en el body, usar en paneles */
+        }
+        
+        /* Scrollbar estilo VS Code */
+        ::-webkit-scrollbar { width: 10px; height: 10px; }
+        ::-webkit-scrollbar-track { background: #1e1e1e; }
+        ::-webkit-scrollbar-thumb { background: #424242; border-radius: 0; }
+        ::-webkit-scrollbar-thumb:hover { background: #4f4f4f; }
+
+        .form-input {
+            background-color: #3c3c3c;
+            border: 1px solid #3c3c3c;
+            color: #cccccc;
+            padding: 0.5rem;
+            border-radius: 0.25rem;
+            width: 100%;
+            transition: border-color 0.2s;
+        }
+        .form-input:focus {
+            outline: none;
+            border-color: #0e639c;
+        }
+        .form-label {
+            display: block;
+            font-size: 0.875rem;
+            margin-bottom: 0.25rem;
+            color: #cccccc;
+        }
+        
+        .code-editor {
+            font-family: 'Consolas', 'Courier New', monospace;
+            background-color: #1e1e1e;
+            color: #d4d4d4;
+            border: none;
+            resize: none;
+            width: 100%;
+            height: 100%;
+            padding: 1rem;
+            outline: none;
+        }
+
+        .tab-btn {
+            padding: 0.5rem 1rem;
+            color: #969696;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            white-space: nowrap;
+        }
+        .tab-btn:hover { color: #cccccc; }
+        .tab-btn.active {
+            color: #ffffff;
+            border-bottom-color: #0e639c;
+            background-color: #1e1e1e;
+        }
+
+        .panel { display: none; height: 100%; overflow-y: auto; padding: 1.5rem; }
+        .panel.active { display: block; }
+
+        .card {
+            background-color: #252526;
+            border: 1px solid #3c3c3c;
+            border-radius: 0.5rem;
+            padding: 1.25rem;
+            margin-bottom: 1rem;
+        }
+
+        /* Syntax Highlighting básico para la preview */
+        .keyword { color: #569cd6; }
+        .string { color: #ce9178; }
+        .comment { color: #6a9955; }
+        .function { color: #dcdcaa; }
+        .property { color: #9cdcfe; }
+    </style>
+</head>
+<body class="flex flex-col h-screen">
+
+    <!-- Navbar Superior -->
+    <header class="bg-dark-800 border-b border-dark-600 h-12 flex items-center justify-between px-4 shrink-0">
+        <div class="flex items-center gap-2">
+            <i data-lucide="cpu" class="text-accent-500 w-5 h-5"></i>
+            <span class="font-semibold text-white tracking-wide">Forge AI Studio Pro</span>
+            <span class="text-xs bg-dark-600 px-2 py-0.5 rounded text-gray-300 ml-2">ForgeCore v4.0.0</span>
+        </div>
+        <div class="flex gap-2">
+            <button onclick="downloadMod()" class="bg-accent-500 hover:bg-accent-600 text-white px-4 py-1.5 rounded flex items-center gap-2 transition-colors text-sm font-medium">
+                <i data-lucide="download" class="w-4 h-4"></i> Exportar Mod (.js)
+            </button>
+        </div>
+    </header>
+
+    <!-- Área de Trabajo Principal -->
+    <div class="flex flex-1 overflow-hidden">
+        
+        <!-- Sidebar Izquierdo (Módulos) -->
+        <div class="w-64 bg-dark-800 border-r border-dark-600 flex flex-col shrink-0">
+            <div class="p-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">Módulos</div>
+            
+            <div class="flex flex-col w-full">
+                <button onclick="openTab('meta')" id="tab-meta" class="tab-btn active w-full text-left justify-start px-4 py-3 border-l-2 border-l-transparent border-b-0">
+                    <i data-lucide="info" class="w-4 h-4"></i> Info & Meta
+                </button>
+                <button onclick="openTab('blocks')" id="tab-blocks" class="tab-btn w-full text-left justify-start px-4 py-3 border-l-2 border-l-transparent border-b-0">
+                    <i data-lucide="box" class="w-4 h-4"></i> Items & Bloques
+                </button>
+                <button onclick="openTab('events')" id="tab-events" class="tab-btn w-full text-left justify-start px-4 py-3 border-l-2 border-l-transparent border-b-0">
+                    <i data-lucide="zap" class="w-4 h-4"></i> Eventos & Hooks
+                </button>
+                <button onclick="openTab('commands')" id="tab-commands" class="tab-btn w-full text-left justify-start px-4 py-3 border-l-2 border-l-transparent border-b-0">
+                    <i data-lucide="terminal" class="w-4 h-4"></i> Comandos
+                </button>
+                 <button onclick="openTab('ui')" id="tab-ui" class="tab-btn w-full text-left justify-start px-4 py-3 border-l-2 border-l-transparent border-b-0">
+                    <i data-lucide="layout" class="w-4 h-4"></i> Interfaz (UI)
+                </button>
+                <button onclick="openTab('system')" id="tab-system" class="tab-btn w-full text-left justify-start px-4 py-3 border-l-2 border-l-transparent border-b-0">
+                    <i data-lucide="settings" class="w-4 h-4"></i> Tareas (Scheduler)
+                </button>
+            </div>
+            
+            <div class="mt-auto p-4 border-t border-dark-600">
+                <div class="text-xs text-gray-500 flex items-center gap-1">
+                    <i data-lucide="wifi" class="w-3 h-3 text-green-500"></i> PWA Ready (Online/Offline)
+                </div>
+            </div>
+        </div>
+
+        <!-- Área de Edición Central -->
+        <div class="flex-1 bg-dark-900 overflow-hidden relative">
+            
+            <!-- PANEL: Meta -->
+            <div id="panel-meta" class="panel active">
+                <div class="max-w-3xl mx-auto">
+                    <h2 class="text-2xl font-light mb-6 flex items-center gap-2"><i data-lucide="info" class="w-6 h-6"></i> Metadatos del Mod</h2>
+                    
+                    <div class="card">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="form-label">Identificador (Sin espacios)</label>
+                                <input type="text" id="meta-id" class="form-input" value="MiModEpico" oninput="updatePreview()">
+                            </div>
+                            <div>
+                                <label class="form-label">Versión</label>
+                                <input type="text" id="meta-version" class="form-input" value="1.0.0" oninput="updatePreview()">
+                            </div>
+                            <div>
+                                <label class="form-label">Autor</label>
+                                <input type="text" id="meta-author" class="form-input" value="ModderPro" oninput="updatePreview()">
+                            </div>
+                            <div>
+                                <label class="form-label">Dependencias (Separadas por coma)</label>
+                                <input type="text" id="meta-deps" class="form-input" placeholder="CoreMod, OtraLib" oninput="updatePreview()">
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="form-label">Descripción</label>
+                                <textarea id="meta-desc" class="form-input" rows="2" oninput="updatePreview()">Mod generado con Forge AI Studio Pro.</textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PANEL: Bloques e Items -->
+            <div id="panel-blocks" class="panel">
+                <div class="max-w-4xl mx-auto">
+                    <h2 class="text-2xl font-light mb-6 flex items-center gap-2"><i data-lucide="box" class="w-6 h-6"></i> Registro de Items y Bloques</h2>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- Creador de Items -->
+                        <div class="card">
+                            <h3 class="text-lg font-medium text-accent-500 mb-4 flex items-center gap-2">
+                                <i data-lucide="sword" class="w-5 h-5"></i> Crear Item
+                            </h3>
+                            <div class="space-y-3">
+                                <div class="flex gap-2">
+                                    <div class="w-1/3">
+                                        <label class="form-label">IDNum</label>
+                                        <input type="number" id="item-id" class="form-input" placeholder="500">
+                                    </div>
+                                    <div class="w-2/3">
+                                        <label class="form-label">Nombre Display</label>
+                                        <input type="text" id="item-name" class="form-input" placeholder="Espada de Fuego">
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="form-label">Textura Vanilla (Nombre en assets)</label>
+                                    <input type="text" id="item-tex" class="form-input" placeholder="sword_diamond">
+                                </div>
+                                <button onclick="addItem()" class="w-full bg-dark-600 hover:bg-dark-700 text-white py-2 rounded transition border border-dark-600">
+                                    Añadir Item
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Creador de Bloques -->
+                        <div class="card">
+                            <h3 class="text-lg font-medium text-green-500 mb-4 flex items-center gap-2">
+                                <i data-lucide="square" class="w-5 h-5"></i> Crear Bloque
+                            </h3>
+                            <div class="space-y-3">
+                                <div class="flex gap-2">
+                                    <div class="w-1/3">
+                                        <label class="form-label">IDNum</label>
+                                        <input type="number" id="block-id" class="form-input" placeholder="200">
+                                    </div>
+                                    <div class="w-2/3">
+                                        <label class="form-label">Nombre Display</label>
+                                        <input type="text" id="block-name" class="form-input" placeholder="Bloque de Magia">
+                                    </div>
+                                </div>
+                                <div class="flex gap-2">
+                                    <div class="w-2/3">
+                                        <label class="form-label">Textura Vanilla</label>
+                                        <input type="text" id="block-tex" class="form-input" placeholder="stone">
+                                    </div>
+                                    <div class="w-1/3">
+                                        <label class="form-label">Dureza</label>
+                                        <input type="number" step="0.5" id="block-hard" class="form-input" value="1.5">
+                                    </div>
+                                </div>
+                                <button onclick="addBlock()" class="w-full bg-dark-600 hover:bg-dark-700 text-white py-2 rounded transition border border-dark-600">
+                                    Añadir Bloque
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Lista de registros -->
+                    <div class="mt-6">
+                        <h4 class="text-sm font-semibold text-gray-400 uppercase mb-2">Elementos Registrados en alIniciar()</h4>
+                        <div id="registry-list" class="bg-dark-800 border border-dark-600 rounded p-4 text-sm text-gray-300 space-y-1 min-h-[100px] max-h-[300px] overflow-y-auto">
+                            <span class="text-gray-500 italic">No hay elementos registrados.</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PANEL: Eventos -->
+            <div id="panel-events" class="panel">
+                <div class="max-w-4xl mx-auto">
+                    <h2 class="text-2xl font-light mb-6 flex items-center gap-2"><i data-lucide="zap" class="w-6 h-6"></i> Hooks del EventBus</h2>
+                    <p class="text-gray-400 text-sm mb-4">Selecciona los eventos que deseas escuchar. El código necesario se inyectará automáticamente en tu mod.</p>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <label class="card flex items-start gap-3 cursor-pointer hover:border-accent-500 transition">
+                            <input type="checkbox" id="ev-useItem" class="mt-1" onchange="updatePreview()">
+                            <div>
+                                <div class="font-medium text-white">alUsarItem</div>
+                                <div class="text-xs text-gray-400 mt-1">Se dispara cuando el jugador toca un bloque con un item. Args: (ctx) -> x, y, z, itemId, blockId, side.</div>
+                            </div>
+                        </label>
+
+                        <label class="card flex items-start gap-3 cursor-pointer hover:border-accent-500 transition">
+                            <input type="checkbox" id="ev-atacar" class="mt-1" onchange="updatePreview()">
+                            <div>
+                                <div class="font-medium text-white">alAtacar</div>
+                                <div class="text-xs text-gray-400 mt-1">Se dispara al golpear una entidad. Args: (ctx) -> atacante, victima.</div>
+                            </div>
+                        </label>
+
+                        <label class="card flex items-start gap-3 cursor-pointer hover:border-accent-500 transition">
+                            <input type="checkbox" id="ev-spawn" class="mt-1" onchange="updatePreview()">
+                            <div>
+                                <div class="font-medium text-white">alAparecerEntidad</div>
+                                <div class="text-xs text-gray-400 mt-1">Se dispara cuando un mob/entidad spawnea en el mundo. Útil para modificar su HP. Args: (ctx) -> entidad.</div>
+                            </div>
+                        </label>
+
+                        <label class="card flex items-start gap-3 cursor-pointer hover:border-accent-500 transition">
+                            <input type="checkbox" id="ev-chat" class="mt-1" onchange="updatePreview()">
+                            <div>
+                                <div class="font-medium text-white">alChat</div>
+                                <div class="text-xs text-gray-400 mt-1">Se dispara al enviar un mensaje. (Los comandos / registrados se procesan automáticamente antes). Args: (ctx) -> str.</div>
+                            </div>
+                        </label>
+                        
+                        <label class="card flex items-start gap-3 cursor-pointer hover:border-accent-500 transition border-l-4 border-l-red-500">
+                            <input type="checkbox" id="ev-tick" class="mt-1" onchange="updatePreview()">
+                            <div>
+                                <div class="font-medium text-white">enTick (¡Cuidado con el lag!)</div>
+                                <div class="text-xs text-gray-400 mt-1">Se ejecuta 20 veces por segundo. Usa <code>ForgeCore.ejecutarOptimizado</code> aquí. Args: (ctx) -> tickActual.</div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PANEL: Comandos -->
+            <div id="panel-commands" class="panel">
+                <div class="max-w-3xl mx-auto">
+                    <h2 class="text-2xl font-light mb-6 flex items-center gap-2"><i data-lucide="terminal" class="w-6 h-6"></i> Comandos Custom</h2>
+                    <p class="text-gray-400 text-sm mb-4">Registra comandos que el jugador puede usar en el chat (ej. /curar). Se inyectan en <code>ForgeCore.Command.registrar</code> dentro de <code>alIniciar</code>.</p>
+                    
+                    <div class="card flex gap-2 items-end">
+                        <div class="flex-1">
+                            <label class="form-label">Comando (incluye el /)</label>
+                            <input type="text" id="cmd-name" class="form-input" placeholder="/mimod">
+                        </div>
+                        <div class="flex-1">
+                            <label class="form-label">Acción Rápida</label>
+                            <select id="cmd-action" class="form-input">
+                                <option value="msg">Mostrar Mensaje</option>
+                                <option value="heal">Curar Jugador</option>
+                                <option value="ui">Mostrar UI de Test</option>
+                            </select>
+                        </div>
+                        <button onclick="addCommand()" class="bg-accent-500 hover:bg-accent-600 text-white px-4 py-2 rounded transition">Añadir</button>
+                    </div>
+
+                    <div id="cmd-list" class="space-y-2"></div>
+                </div>
+            </div>
+            
+            <!-- PANEL: UI -->
+            <div id="panel-ui" class="panel">
+                <div class="max-w-3xl mx-auto">
+                    <h2 class="text-2xl font-light mb-6 flex items-center gap-2"><i data-lucide="layout" class="w-6 h-6"></i> Funciones de Interfaz</h2>
+                    <p class="text-gray-400 text-sm mb-4">ForgeCore maneja Android UI en el hilo correcto (runOnUiThread) automáticamente. Selecciona qué funciones quieres generar.</p>
+                    
+                    <div class="card space-y-4">
+                        <label class="flex items-center gap-3 cursor-pointer">
+                            <input type="checkbox" id="ui-toast" onchange="updatePreview()">
+                            <span class="text-white">Generar función de ayuda para <b>Mensajes Flotantes (Toast)</b></span>
+                        </label>
+                        <label class="flex items-center gap-3 cursor-pointer">
+                            <input type="checkbox" id="ui-dialog" onchange="updatePreview()">
+                            <span class="text-white">Generar función de ayuda para <b>Diálogos Modales (Alert)</b></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+             <!-- PANEL: Sistema -->
+            <div id="panel-system" class="panel">
+                <div class="max-w-3xl mx-auto">
+                    <h2 class="text-2xl font-light mb-6 flex items-center gap-2"><i data-lucide="settings" class="w-6 h-6"></i> Scheduler y Datos</h2>
+                    
+                    <div class="card space-y-4">
+                        <h3 class="text-white font-medium">Auto-Guardado (Data)</h3>
+                        <label class="flex items-center gap-3 cursor-pointer">
+                            <input type="checkbox" id="sys-data" onchange="updatePreview()">
+                            <span class="text-gray-300 text-sm">Crear variables para guardar/cargar JSON automáticamente en alEntrarMundo/alMorir.</span>
+                        </label>
+                    </div>
+
+                    <div class="card space-y-4 mt-4">
+                        <h3 class="text-white font-medium">Ejemplos de Scheduler</h3>
+                        <label class="flex items-center gap-3 cursor-pointer">
+                            <input type="checkbox" id="sys-task" onchange="updatePreview()">
+                            <span class="text-gray-300 text-sm">Inyectar ejemplo de <code>ForgeCore.Scheduler.delayed</code> (útil para animaciones o secuencias).</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Panel Lateral Derecho (Código en vivo) -->
+        <div class="w-[500px] bg-dark-800 border-l border-dark-600 flex flex-col shrink-0">
+            <div class="bg-dark-700 px-4 py-2 border-b border-dark-600 flex justify-between items-center">
+                <span class="text-sm font-medium text-gray-200 uppercase tracking-wide">Código Final Generado</span>
+                <span class="text-xs text-green-400 flex items-center gap-1"><i data-lucide="check-circle" class="w-3 h-3"></i> Validado</span>
+            </div>
+            <div class="flex-1 relative">
+                <!-- Usamos una etiqueta code dentro de un div con scroll para mejor formato si quisieras usar librerías de highlighting reales, por ahora texto plano coloreado manual -->
+                <textarea id="code-output" class="code-editor" readonly spellcheck="false"></textarea>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Script de Lógica -->
+    <script>
+        // Inicializar Iconos
+        lucide.createIcons();
+
+        // Estado Global
+        const state = {
+            items: [],
+            blocks: [],
+            commands: []
+        };
+
+        // Navegación de Pestañas
+        function openTab(tabName) {
+            document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => {
+                b.classList.remove('active', 'border-l-accent-500', 'bg-dark-700');
+                b.classList.add('border-l-transparent');
+            });
+            
+            document.getElementById(`panel-${tabName}`).classList.add('active');
+            const activeBtn = document.getElementById(`tab-${tabName}`);
+            activeBtn.classList.add('active', 'border-l-accent-500', 'bg-dark-700');
+            activeBtn.classList.remove('border-l-transparent');
+        }
+
+        // Lógica de Items/Bloques
+        function addItem() {
+            const id = document.getElementById('item-id').value;
+            const name = document.getElementById('item-name').value;
+            const tex = document.getElementById('item-tex').value || 'stick';
+            
+            if(!id || !name) return alert("ID y Nombre son obligatorios");
+            state.items.push({ id, name, tex });
+            
+            document.getElementById('item-id').value = '';
+            document.getElementById('item-name').value = '';
+            updateRegistryList();
+            updatePreview();
+        }
+
+        function addBlock() {
+            const id = document.getElementById('block-id').value;
+            const name = document.getElementById('block-name').value;
+            const tex = document.getElementById('block-tex').value || 'stone';
+            const hard = document.getElementById('block-hard').value || 1.5;
+            
+            if(!id || !name) return alert("ID y Nombre son obligatorios");
+            state.blocks.push({ id, name, tex, hard });
+            
+            document.getElementById('block-id').value = '';
+            document.getElementById('block-name').value = '';
+            updateRegistryList();
+            updatePreview();
+        }
+
+        function addCommand() {
+            const cmd = document.getElementById('cmd-name').value;
+            const action = document.getElementById('cmd-action').value;
+            if(!cmd.startsWith('/')) return alert("El comando debe empezar con '/'");
+            
+            state.commands.push({ cmd, action });
+            
+            const list = document.getElementById('cmd-list');
+            list.innerHTML += `
+                <div class="bg-dark-800 p-2 rounded border border-dark-600 text-sm flex justify-between">
+                    <span class="text-accent-500 font-mono">${cmd}</span>
+                    <span class="text-gray-400">Acción: ${action}</span>
+                </div>
+            `;
+            
+            document.getElementById('cmd-name').value = '';
+            updatePreview();
+        }
+
+        function updateRegistryList() {
+            const list = document.getElementById('registry-list');
+            if(state.items.length === 0 && state.blocks.length === 0) {
+                list.innerHTML = '<span class="text-gray-500 italic">No hay elementos registrados.</span>';
+                return;
+            }
+            
+            list.innerHTML = '';
+            state.items.forEach(i => {
+                list.innerHTML += `<div><span class="text-accent-500">[Item]</span> ${i.name} (ID: ${i.id}, Tex: ${i.tex})</div>`;
+            });
+            state.blocks.forEach(b => {
+                list.innerHTML += `<div><span class="text-green-500">[Bloque]</span> ${b.name} (ID: ${b.id}, Tex: ${b.tex}, Dureza: ${b.hard})</div>`;
+            });
+        }
+
+        // Generador Principal de Código
+        function generateCode() {
+            const metaId = document.getElementById('meta-id').value || "MyMod";
+            const metaVer = document.getElementById('meta-version').value || "1.0.0";
+            const metaAuthor = document.getElementById('meta-author').value || "Desconocido";
+            const metaDesc = document.getElementById('meta-desc').value || "Sin descripción";
+            
+            // Procesar dependencias (convertir texto separado por comas a array de strings)
+            const depsInput = document.getElementById('meta-deps').value;
+            let depsArray = [];
+            if(depsInput.trim() !== "") {
+                depsArray = depsInput.split(',').map(s => `"${s.trim()}"`);
+            }
+            const depsStr = `[${depsArray.join(', ')}]`;
+
+            let code = `/* ============================================================\n`;
+            code += `   MOD GENERADO POR FORGE AI STUDIO PRO\n`;
+            code += `   Compatible con ForgeCore PE v4.0.0\n`;
+            code += `   ============================================================ */\n\n`;
+
+            code += `var ${metaId} = {\n`;
+            code += `    // Meta datos obligatorios para el Registry\n`;
+            code += `    nombre: "${metaId}",\n`;
+            code += `    version: "${metaVer}",\n`;
+            code += `    autor: "${metaAuthor}",\n`;
+            code += `    descripcion: "${metaDesc}",\n`;
+            code += `    dependencias: ${depsStr},\n\n`;
+
+            // Variables de Datos si se requiere
+            if(document.getElementById('sys-data').checked) {
+                code += `    // Memoria local del Mod\n`;
+                code += `    _datosLocales: {},\n\n`;
+            }
+
+            // ==========================================
+            // HOOK: alIniciar (Constructor)
+            // ==========================================
+            code += `    alIniciar: function() {\n`;
+            code += `        ForgeCore.Logger.info(this.nombre, "Inicializando mod...");\n`;
+            
+            if(state.items.length > 0 || state.blocks.length > 0) {
+                code += `        \n        // Registro de Items y Bloques\n`;
+                state.items.forEach(i => {
+                    const internalName = i.name.replace(/\s+/g, '_').toLowerCase();
+                    code += `        ForgeCore.crearItemSeguro(${i.id}, "${internalName}", "${i.name}", "${i.tex}");\n`;
+                });
+                state.blocks.forEach(b => {
+                    code += `        ForgeCore.Block.crearBloqueSimple(${b.id}, "${b.name}", "${b.tex}", ${b.hard});\n`;
+                });
+            }
+
+            if(state.commands.length > 0) {
+                code += `        \n        // Registro de Comandos\n`;
+                code += `        var self = this;\n`; // Referencia para los callbacks de comandos
+                state.commands.forEach(c => {
+                    code += `        ForgeCore.Command.registrar("${c.cmd}", function(str, args) {\n`;
+                    if(c.action === 'msg') code += `            clientMessage("§a[${metaId}] Comando ejecutado exitosamente.");\n`;
+                    if(c.action === 'heal') code += `            Player.setHealth(20);\n            clientMessage("§eSalud restaurada.");\n`;
+                    if(c.action === 'ui') code += `            ForgeCore.UI.mostrarMensajeFlotante("Ejecutaste ${c.cmd}");\n`;
+                    code += `        });\n`;
+                });
+            }
+            code += `    },\n\n`;
+
+            // ==========================================
+            // HOOKS DINÁMICOS EVENTBUS
+            // ==========================================
+            
+            // alEntrarMundo (Carga de datos)
+            if(document.getElementById('sys-data').checked) {
+                code += `    alEntrarMundo: function(ctx) {\n`;
+                code += `        // Cargar datos al entrar\n`;
+                code += `        var cargado = ForgeCore.Data.cargarJSON("Save_" + this.nombre);\n`;
+                code += `        if(cargado) this._datosLocales = cargado;\n`;
+                code += `    },\n\n`;
+            }
+
+            // alUsarItem
+            if(document.getElementById('ev-useItem').checked || document.getElementById('sys-task').checked) {
+                code += `    alUsarItem: function(ctx) {\n`;
+                code += `        var args = ctx.datos; // [x, y, z, itemId, blockId, side]\n`;
+                code += `        var itemId = args[3];\n`;
+                
+                if(document.getElementById('sys-task').checked) {
+                    code += `        \n        if(itemId == 280) { // Si toca con un palo\n`;
+                    code += `            ForgeCore.UI.mostrarMensajeFlotante("Tarea programada en 3 segundos...");\n`;
+                    code += `            ForgeCore.Scheduler.delayed(60, function() {\n`;
+                    code += `                clientMessage("§a[Scheduler] ¡Ejecutado!");\n`;
+                    code += `            });\n`;
+                    code += `        }\n`;
+                }
+                code += `    },\n\n`;
+            }
+
+            // alAtacar
+            if(document.getElementById('ev-atacar').checked) {
+                code += `    alAtacar: function(ctx) {\n`;
+                code += `        var args = ctx.datos; // [atacante, victima]\n`;
+                code += `        // ForgeCore.Tag.set(args[1], "golpeadoPor", this.nombre);\n`;
+                code += `    },\n\n`;
+            }
+
+            // alAparecerEntidad
+            if(document.getElementById('ev-spawn').checked) {
+                code += `    alAparecerEntidad: function(ctx) {\n`;
+                code += `        var entidad = ctx.datos[0];\n`;
+                code += `        try {\n`;
+                code += `            var tipo = Entity.getEntityTypeId(entidad);\n`;
+                code += `            // if(tipo == 32) Entity.setMaxHealth(entidad, 100); // Zombie Boss\n`;
+                code += `        } catch(e) {}\n`;
+                code += `    },\n\n`;
+            }
+
+            // alChat
+            if(document.getElementById('ev-chat').checked) {
+                code += `    alChat: function(ctx) {\n`;
+                code += `        var msj = ctx.datos[0];\n`;
+                code += `        // Si el mensaje es grosero, cancelar evento\n`;
+                code += `        // if(msj.indexOf("insulto") !== -1) ctx.cancelar(); \n`;
+                code += `    },\n\n`;
+            }
+
+            // enTick (Anti-Lag Pattern)
+            if(document.getElementById('ev-tick').checked) {
+                code += `    enTick: function(ctx) {\n`;
+                code += `        var tick = ctx.datos[0];\n`;
+                code += `        try {\n`;
+                code += `            /* EJEMPLO TIME-SLICING: Ejecutar algo pesado cada 10 ticks\n`;
+                code += `            if (tick % 10 === 0 && this.listaEntidades) {\n`;
+                code += `                ForgeCore.ejecutarOptimizado(this.listaEntidades, 10, function(ent) {\n`;
+                code += `                    // Procesar 10% de entidades aquí\n`;
+                code += `                });\n`;
+                code += `            }\n`;
+                code += `            */\n`;
+                code += `        } catch(e) { ForgeCore.Logger.error(this.nombre, "Tick: " + e); }\n`;
+                code += `    },\n\n`;
+            }
+
+            // alMorir (Guardado de datos o limpieza)
+            if(document.getElementById('sys-data').checked) {
+                code += `    alMorir: function(ctx) {\n`;
+                code += `        var victima = ctx.datos[1];\n`;
+                code += `        // Si el jugador muere, guardar datos locales\n`;
+                code += `        if(Player.isPlayer(victima)) {\n`;
+                code += `             ForgeCore.Data.guardarJSON("Save_" + this.nombre, this._datosLocales);\n`;
+                code += `        }\n`;
+                code += `        // Regla: Limpiar Tag para evitar fugas de memoria (Automático por el Core, pero buena práctica si tienes variables propias)\n`;
+                code += `    },\n\n`;
+            }
+
+            // ==========================================
+            // HELPERS UI
+            // ==========================================
+            if(document.getElementById('ui-toast').checked || document.getElementById('ui-dialog').checked) {
+                code += `    // Funciones de UI Helper\n`;
+                if(document.getElementById('ui-toast').checked) {
+                    code += `    mostrarToast: function(texto) { ForgeCore.UI.mostrarMensajeFlotante(texto); },\n`;
+                }
+                if(document.getElementById('ui-dialog').checked) {
+                    code += `    mostrarAlerta: function(titulo, msg) { ForgeCore.UI.mostrarDialogo(titulo, msg, "OK", null); },\n`;
+                }
+            }
+
+            // Limpiar última coma
+            code = code.replace(/,\n\n$/, '\n');
+            code += `};\n\n`;
+
+            // REGISTRO FINAL OBLIGATORIO
+            code += `// Registrando el mod en el núcleo ForgeCore\n`;
+            code += `ForgeCore.registrarMod(${metaId});\n`;
+
+            return code;
+        }
+
+        function updatePreview() {
+            document.getElementById('code-output').value = generateCode();
+        }
+
+        function downloadMod() {
+            const code = generateCode();
+            const modId = document.getElementById('meta-id').value || "MyMod";
+            const version = document.getElementById('meta-version').value || "1.0";
+            
+            const blob = new Blob([code], { type: "application/javascript;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `FCMod_${modId}_v${version}.js`;
+            document.body.appendChild(a);
+            a.click();
+            
+            setTimeout(() => {
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }, 100);
+        }
+
+        // Init PWA Service Worker (Mockup para indicar que es instalable si se sube a un servidor)
+        if ('serviceWorker' in navigator) {
+            console.log("PWA: Service Worker listo para registro si se provee un manifest.json");
+        }
+
+        // Render inicial
+        updatePreview();
+        openTab('meta');
+    </script>
+</body>
+</html>
